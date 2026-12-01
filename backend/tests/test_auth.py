@@ -20,6 +20,7 @@ from backend.app.api.auth import (
     _code_verifier,
     _code_challenge,
     _build_authorization_url,
+    _generate_nonce,
 )
 from backend.app.core.config import settings
 
@@ -65,9 +66,18 @@ def test_authorization_url_has_required_params():
     assert "code_challenge_method=S256" in url
 
 
+def test_authorization_url_includes_nonce():
+    """Authorization URL should include nonce parameter."""
+    state = base64.urlsafe_b64encode(secrets.token_bytes(16)).rstrip(b"=").decode()
+    code_verifier = _code_verifier()
+    code_challenge = _code_challenge(code_verifier)
+    nonce = _generate_nonce()
+    url = _build_authorization_url(state, code_challenge, nonce=nonce)
+    assert "nonce=" in url
+
+
 def test_login_redirects_to_keycloak():
     """Login endpoint should generate state and code verifier, return auth URL."""
-    # The login endpoint requires a real Request object, so we test the URL building
     state = base64.urlsafe_b64encode(secrets.token_bytes(16)).rstrip(b"=").decode()
     code_verifier = _code_verifier()
     code_challenge = _code_challenge(code_verifier)
@@ -117,3 +127,8 @@ def test_me_requires_authentication():
     assert True  # placeholder - tested integration-wide
 
 
+def test_generate_nonce():
+    """Nonce generation should produce URL-safe base64 string."""
+    nonce = _generate_nonce()
+    assert len(nonce) > 0
+    assert all(c.isalnum() or c in "._-" for c in nonce)
