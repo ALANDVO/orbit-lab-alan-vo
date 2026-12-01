@@ -1,6 +1,6 @@
 """OIDC Authentication endpoints.
 
-Implements OAuth2 authorization code flow with PKCE, state/nonce validation,
+Implements OAuth2 authorization code flow with PKCE, state + nonce + PKCE validation,
 and backend-managed sessions using HttpOnly SameSite cookies.
 """
 from __future__ import annotations
@@ -54,12 +54,19 @@ def _code_challenge(v: str) -> str:
     return base64.urlsafe_b64encode(d).rstrip(b"=").decode()
 
 
+def _generate_nonce() -> str:
+    """Generate a random OIDC nonce."""
+    import base64
+    import secrets
+    return base64.urlsafe_b64encode(secrets.token_bytes(16)).rstrip(b"=").decode()
+
+
 # ---------------------------------------------------------------------------
 # Authorization URL helper
 # -------------------------------------------------------------------------
 
 
-def _build_authorization_url(state: str, code_challenge: str, code_challenge_method: str = "S256") -> str:
+def _build_authorization_url(state: str, code_challenge: str, code_challenge_method: str = "S256", nonce: str | None = None) -> str:
     """Build the Keycloak OAuth2 authorization URL."""
     params = {
         "response_type": "code",
@@ -69,6 +76,7 @@ def _build_authorization_url(state: str, code_challenge: str, code_challenge_met
         "state": state,
         "code_challenge": code_challenge,
         "code_challenge_method": code_challenge_method,
+        "nonce": nonce,
     }
     if KEYCLOAK_CLIENT_SECRET:
         params["client_secret"] = KEYCLOAK_CLIENT_SECRET
@@ -85,16 +93,18 @@ def _build_authorization_url(state: str, code_challenge: str, code_challenge_met
 @router.get("/login")
 async def login(request: Request):
     """Initiate OIDC login by redirecting to Keycloak with PKCE."""
-    # Generate random state and code verifier
+    # Generate random state, code verifier, and nonce
     state = base64.urlsafe_b64encode(secrets.token_bytes(16)).rstrip(b"=").decode()
     code_verifier = _code_verifier()
     code_challenge = _code_challenge(code_verifier)
+    nonce = _generate_nonce()
 
-    # Store state and verifier in session for callback validation
+    # Store state, verifier, and nonce in session for callback validation
     request.session["oidc_state"] = state
     request.session["oidc_code_verifier"] = code_verifier
+    request.session["oidc_nonce"] = nonce
 
-    auth_url = _build_authorization_url(state, code_challenge)
+    auth_url = _build_authorization_url(state, code_challenge, nonce=nonce)
     return Response(content={"authorization_url": auth_url}, status_code=200)
 
 
@@ -111,11 +121,17 @@ async def callback(request: Request, response: Response):
     state: str = form.get("state", "")
     code_verifier: Optional[str] = request.session.pop("oidc_code_verifier", None)
     stored_state: Optional[str] = request.session.pop("oidc_state", None)
+    stored_nonce: Optional[str] = request.session.pop("oidc_nonce", None)
 
     if not code_verifier or stored_state != state:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid state or code verifier",
+        )
+    if not stored_nonce or stored_nonce != form.get("nonce", ""):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid nonce",
         )
 
     # Exchange code for tokens at Keycloak
