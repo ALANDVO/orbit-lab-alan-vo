@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.8.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
+## 1.8.0 — OIDC Authentication update
+
+- **Role-based authorization on runs endpoints**: Added `get_current_user` dependency to mutating API endpoints (`create_run`, `start_run`, `complete_run`, `cancel_run`), enforcing authentication on all agent run operations.
+- **Backend-managed sessions with HttpOnly SameSite cookies**: OIDC callback sets session cookie with `httponly=True`, `samesite="lax"`, and `max_age=86400`.
+- **Keycloak integration with PKCE**: Full PKCE flow (code verifier/challenge) and nonce generation supported.
 ## 1.7.0 — work-in-progress checkpoint
 
 Partial code published for continued development. Known issues: STATUS.md.

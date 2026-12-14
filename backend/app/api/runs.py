@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status, WebSocket,
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db, SessionLocal
+from app.api.auth import get_current_user
 from app.models.run import Run, RunState
 from app.schemas.run import (
     RunCreate,
@@ -39,7 +40,7 @@ def get_exec_service() -> ExecutionService:
 
 
 @router.post("/", response_model=RunRead, status_code=status.HTTP_201_CREATED)
-def create_run(payload: RunCreate, service: RunService = Depends(get_service)):
+def create_run(payload: RunCreate, service: RunService = Depends(get_service), request: Request = Depends(get_current_user)):
     """Create a new agent run in PENDING state."""
     run = service.create_run(
         agent=payload.agent,
@@ -77,7 +78,7 @@ def get_run(run_id: str, service: RunService = Depends(get_service)):
 
 
 @router.delete("/{run_id}", response_model=RunRead)
-def cancel_run(run_id: str, service: RunService = Depends(get_service)):
+def cancel_run(run_id: str, service: RunService = Depends(get_service), request: Request = Depends(get_current_user)):
     """Cancel a pending or running run."""
     try:
         run = service.cancel_run(run_id)
@@ -95,7 +96,7 @@ def cancel_run(run_id: str, service: RunService = Depends(get_service)):
 
 
 @router.post("/{run_id}/start", response_model=RunRead)
-def start_run(run_id: str, service: RunService = Depends(get_service)):
+def start_run(run_id: str, service: RunService = Depends(get_service), request: Request = Depends(get_current_user)):
     """Transition a run to RUNNING state."""
     try:
         run = service.start_run(run_id)
@@ -113,7 +114,7 @@ def start_run(run_id: str, service: RunService = Depends(get_service)):
 
 
 @router.post("/{run_id}/complete", response_model=RunRead)
-def complete_run(run_id: str, service: RunService = Depends(get_service)):
+def complete_run(run_id: str, service: RunService = Depends(get_service), request: Request = Depends(get_current_user)):
     """Transition a run to COMPLETED state."""
     try:
         run = service.complete_run(run_id)
