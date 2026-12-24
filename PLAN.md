@@ -40,12 +40,16 @@ Tests: `backend/tests/test_execution_service.py`
 
 ### auth-oidc — OIDC Authentication
 
-Status: in_progress
+Status: done
 
 Acceptance:
 - Backend-managed sessions with HttpOnly SameSite cookies
 - Keycloak integration with state + nonce + PKCE
 - Role-based authorization (viewer/operator/admin) on all endpoints
+
+Implementation: `backend/app/api/auth.py`
+
+Tests: `backend/tests/test_auth.py`
 
 ### llm-adapters — LLM Provider Adapters
 
